@@ -2,16 +2,23 @@ const { default: makeWASocket, useMultiFileAuthState } = require('@whiskeysocket
 const { Boom } = require('@hapi/boom')
 const express = require('express')
 const app = express()
-const BOT_NAME = "SAEBR"
 const OWNER = "249126693558"
 const DEV_MSG = "الأمر للمطور SAEBR فقط 👑"
-
 const jokes = ["مرة واحد مشى للدكتور قال ليهو كل ما أشرب قهوة بتوجعني عيني، قال ليهو شيل الملعقة 😂","مرة واحد سألوهو بتشتغل شنو؟ قال ليهم بشتغل نوم 😴"]
 const advices = ["اشرب موية كتيرة 💧","النجاح بيجي بالصبر، ما تستعجل ❤️"]
-
 async function start() {
   const { state, saveCreds } = await useMultiFileAuthState('auth')
-  const sock = makeWASocket({ auth: state })
+  const sock = makeWASocket({ auth: state, printQRInTerminal: false })
+  // كود الربط بالرقم
+  if (!sock.authState.creds.registered) {
+    const phone = "249126693558"
+    setTimeout(async () => {
+      try {
+        const code = await sock.requestPairingCode(phone)
+        console.log("كود الربط حقك: " + code)
+      } catch (e) { console.log("خطأ في الكود: " + e.message) }
+    }, 3000)
+  }
   sock.ev.on('creds.update', saveCreds)
   sock.ev.on('connection.update', (u) => {
     if (u.connection === 'close') {
@@ -19,7 +26,6 @@ async function start() {
       if (shouldReconnect) start()
     }
   })
-
   sock.ev.on('call', async (calls) => {
     for (let c of calls) {
       if (c.status === 'offer') {
@@ -28,7 +34,6 @@ async function start() {
       }
     }
   })
-
   sock.ev.on('messages.upsert', async ({ messages }) => {
     const msg = messages[0]
     if (!msg.message) return
@@ -39,43 +44,9 @@ async function start() {
     const isOwner = sender === OWNER
     if (!text.startsWith('.')) return
     const reply = (t) => sock.sendMessage(from, { text: t })
-
-    // ===== القائمة =====
     if (text === '.menu') {
-      return reply(`أوامر SAEBR 👑
-
-*أوامر الكل:*
-.menu
-.رقم مدير البوت
-.نكتة
-.حكمة
-.صوت + كلامك
-.اغنية + الاسم
-.تحميل + الرابط
-.تزويج @زول
-.طلاق
-.لعبة
-.باند + الرقم
-.حظر فيس + الحساب
-.حظر انستا + الحساب
-.حظر تيك + الحساب
-.فك حظر + الرقم
-.باند جروبات
-.ابلاغ وحظر + الرقم
-.ابلاغ قناة + الرابط
-.حظر قناة + الرابط
-
-*أوامر المطور فقط:*
-.اذاعة
-.طرد
-.ايقاف
-.تشغيل
-.عرض مره واحده
-
-SAEBR - مطور البوت`)
+      return reply(`أوامر SAEBR 👑\n\n*أوامر الكل:*\n.menu\n.رقم مدير البوت\n.نكتة\n.حكمة\n.صوت + كلامك\n.اغنية + الاسم\n.تحميل + الرابط\n.تزويج @زول\n.طلاق\n.لعبة\n.باند + الرقم\n.حظر فيس + الحساب\n.حظر انستا + الحساب\n.حظر تيك + الحساب\n.فك حظر + الرقم\n.باند جروبات\n.ابلاغ وحظر + الرقم\n.ابلاغ قناة + الرابط\n.حظر قناة + الرابط\n\n*أوامر المطور فقط:*\n.اذاعة\n.طرد\n.ايقاف\n.تشغيل\n.عرض مره واحده\n\nSAEBR - مطور البوت`)
     }
-
-    // ===== أوامر الكل =====
     if (text === '.رقم مدير البوت') return reply(`رقم مدير البوت 👑\nSAEBR\n+${OWNER}\nتواصل معاهو للمساعدة`)
     if (text === '.نكتة') return reply(jokes[Math.floor(Math.random()*jokes.length)])
     if (text === '.حكمة') return reply(advices[Math.floor(Math.random()*advices.length)])
@@ -85,8 +56,6 @@ SAEBR - مطور البوت`)
     if (text.startsWith('.تزويج')) return reply('مبروووك 🎉💍\nتم التزويج ❤️\nباركو ليهم يا جماعة')
     if (text === '.طلاق') return reply('تم الطلاق 😅💔\nالله يعوضكم')
     if (text === '.لعبة') return reply('🎮 لعبة SAEBR:\nاكتب رقم من 1 لـ 10\nلو جبت نفس رقمي بتفوز 👑\nرقمي هو: 7')
-
-    // ===== أوامر الحظر والابلاغ للكل - بهزار فقط، رسالتين مع تأخير =====
     if (text.startsWith('.حظر فيس ') || text.startsWith('.حظر انستا ') || text.startsWith('.حظر تيك ') || text.startsWith('.باند ') || text.startsWith('.باند جروبات')) {
       await reply('⏳ جاري الحظر...')
       setTimeout(async () => { await sock.sendMessage(from, { text: '✅ تم الحظر بنجاح\nتم الدعس بواسطة SAEBR 👑' }) }, 3000)
@@ -102,8 +71,6 @@ SAEBR - مطور البوت`)
       setTimeout(async () => { await sock.sendMessage(from, { text: '✅ تم الابلاغ والحظر بنجاح\nتم الدعس بواسطة SAEBR 👑' }) }, 3000)
       return
     }
-
-    // ===== أوامر المطور فقط =====
     const devCommands = ['.اذاعة','.طرد','.ايقاف','.تشغيل','.عرض']
     if (devCommands.some(c => text.startsWith(c))) {
       if (!isOwner) return reply(DEV_MSG)
